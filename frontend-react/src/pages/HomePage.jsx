@@ -1,164 +1,241 @@
 import { useEffect, useState } from "react";
 import bottleImage from "../assets/bottle.png";
+import diaperImage from "../assets/diaper.png";
+import sleepImage from "../assets/sleep.png";
+import growthImage from "../assets/growth.png";
 import {
-  getBottlesByDate,
-  getLatestBottle,
-} from "../api/bottle-api";
+  request,
+  dateKey,
+  dateRange,
+  displayTime,
+} from "../api/activity-api";
 
-const ML_PER_OZ = 29.5735295625;
+function HomePage({ baby, onLog }) {
+  const [home, setHome] = useState(null);
+  const [insights, setInsights] = useState({});
+  const [message, setMessage] = useState("");
+  const [serviceMessage, setServiceMessage] = useState("");
 
-function getTotalMl(bottle) {
-  return (
-    bottle.breastMilkAmountMl +
-    bottle.formulaAmountMl +
-    bottle.unspecifiedAmountMl
+  const birthday = new Date(`${baby.birthday}T00:00:00`);
+  const today = new Date();
+
+  const birthdayDay = Date.UTC(
+    birthday.getFullYear(),
+    birthday.getMonth(),
+    birthday.getDate()
   );
-}
 
-function getMilkType(bottle) {
-  if (
-    bottle.breastMilkAmountMl > 0 &&
-    bottle.formulaAmountMl > 0
-  ) {
-    return "Combo";
-  }
+  const todayDay = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
 
-  if (bottle.breastMilkAmountMl > 0) {
-    return "Breast milk";
-  }
+  const ageDays = Math.max(
+    0,
+    Math.floor((todayDay - birthdayDay) / 86400000)
+  );
 
-  if (bottle.formulaAmountMl > 0) {
-    return "Formula";
-  }
-
-  return "Unspecified";
-}
-
-function HomePage({ user, onLogBottle }) {
-  const [latestBottle, setLatestBottle] = useState(null);
-  const [todayBottles, setTodayBottles] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const ageWeeks = Math.floor(ageDays / 7);
+  const remainingDays = ageDays % 7;
+  const sex = baby.sex;
 
   useEffect(() => {
     let active = true;
+    const query = new URLSearchParams(dateRange(dateKey()));
 
-    async function loadBottles() {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const day = String(now.getDate()).padStart(2, "0");
-      const today = `${year}-${month}-${day}`;
+    request(`/dashboard/home?${query}`)
+      .then((data) => {
+        if (active) setHome(data);
+      })
+      .catch((error) => {
+        if (active) setMessage(error.message);
+      });
 
-      try {
-        const [latest, records] = await Promise.all([
-          getLatestBottle(),
-          getBottlesByDate(today),
-        ]);
-
+    request("/dashboard/insights", "POST", {
+      age_weeks: ageWeeks,
+      sex,
+    })
+      .then((data) => {
         if (active) {
-          setLatestBottle(latest);
-          setTodayBottles(records);
+          setInsights(data);
+          setServiceMessage("");
         }
-      } catch {
-        if (active) {
-          setLoadError(
-            "Could not load bottle information. Please refresh to retry."
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadBottles();
+      })
+      .catch((error) => {
+        if (active) setServiceMessage(error.message);
+      });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [ageWeeks, sex]);
 
-  const todayTotalOz =
-    todayBottles.reduce(
-      (total, bottle) => total + getTotalMl(bottle),
-      0
-    ) / ML_PER_OZ;
+  const bottleOz = home?.bottle
+    ? (
+        home.bottle.breastMilkAmountMl +
+        home.bottle.formulaAmountMl +
+        home.bottle.unspecifiedAmountMl
+      ) / 29.5735295625
+    : 0;
 
   return (
     <main className="home-page">
       <header className="page-header">
-        <h1>Welcome, {user.name}!</h1>
-
+        <h1>{baby.name}</h1>
         <p>
-          {new Date().toLocaleDateString([], {
-            weekday: "long",
-            month: "short",
-            day: "numeric",
-          })}
+          {ageWeeks} {ageWeeks === 1 ? "week" : "weeks"}
+          {remainingDays > 0 && (
+            <>
+              {" "}· {remainingDays}{" "}
+              {remainingDays === 1 ? "day" : "days"}
+            </>
+          )}
         </p>
       </header>
 
       <div className="home-body">
-        <h2 className="section-heading">
-          add activity
-        </h2>
+        {message && <p role="alert">{message}</p>}
+        {serviceMessage && <p role="status">{serviceMessage}</p>}
+        {!home && !message && <p>Loading...</p>}
 
-        <section
-          className="bottle-card"
-          aria-label="Bottle feeding summary"
-        >
-          <img
-            className="bottle-decoration"
-            src={bottleImage}
-            alt=""
-            aria-hidden="true"
-          />
-          <div className="bottle-card-top">
-            <div>
-              {loading && <p role="status">Loading...</p>}
-              {loadError && <p role="status">{loadError}</p>}
+        {home && (
+          <div className="activity-grid">
+            <section className="bottle-card">
+              <img src={bottleImage} alt="" className="category-icon" />
 
-              {!loading && !loadError && (
-                latestBottle ? (
+              <div className="card-main">
+                <h2>Bottle</h2>
+
+                {home.bottle ? (
                   <>
-                    <p className="bottle-time">
-                      {new Date(latestBottle.startTime).toLocaleString([], {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </p>
+                    <p>{displayTime(home.bottle.startTime)}</p>
+                    <h3>{bottleOz.toFixed(2)} oz</h3>
+                  </>
+                ) : (
+                  <p>No bottles logged.</p>
+                )}
 
+                {insights.feeding && (
+                  <p>
+                    Estimated next feed:{" "}
+                    {displayTime(insights.feeding.predicted_time)}
+                  </p>
+                )}
+              </div>
+
+              <div className="bottle-card-bottom">
+                <p>
+                  Today: {home.bottleCount}{" "}
+                  {home.bottleCount === 1 ? "bottle" : "bottles"}
+                  {" "}· {home.totalOz.toFixed(2)} oz
+                </p>
+
+                <button onClick={() => onLog("bottle")}>
+                  + Log Bottle
+                </button>
+              </div>
+            </section>
+
+            <section className="bottle-card sleep-card">
+              <div className="card-main">
+                <img src={sleepImage} alt="" className="category-icon" />
+                <h2>Sleep</h2>
+
+                {home.sleep ? (
+                  <>
+                    <p>
+                      Last woke: {displayTime(home.sleep.endTime)}
+                    </p>
                     <h3>
-                      {getMilkType(latestBottle)}{" "}
-                      {(getTotalMl(latestBottle) / ML_PER_OZ).toFixed(2)} oz
+                      {Math.round(
+                        (Date.parse(home.sleep.endTime) -
+                          Date.parse(home.sleep.startTime)) / 60000
+                      )} minutes
                     </h3>
                   </>
                 ) : (
-                  <h3>No bottle feeds yet</h3>
-                )
-              )}
-            </div>
-          </div>
+                  <p>No sleep logged.</p>
+                )}
 
-          <div className="bottle-card-bottom">
-            {!loading && !loadError && (
-              <p>
-                Today: {todayBottles.length}{" "}
-                {todayBottles.length === 1 ? "bottle" : "bottles"}
-                {" · "}
-                {todayTotalOz.toFixed(2)} oz
-              </p>
-            )}
+                {insights.sleep && (
+                  <p>
+                    Estimated next nap:{" "}
+                    {displayTime(insights.sleep.predicted_time)}
+                  </p>
+                )}
+              </div>
 
-            <button type="button" onClick={onLogBottle}>
-              + Log Bottle
-            </button>
+              <div className="bottle-card-bottom">
+                <p>
+                  Today: {(home.sleepMinutes / 60).toFixed(1)} hours
+                </p>
+
+                <button onClick={() => onLog("sleep")}>
+                  + Log Sleep
+                </button>
+              </div>
+            </section>
+
+            <section className="bottle-card diaper-card">
+              <div className="card-main">
+                <img src={diaperImage} alt="" className="category-icon" />
+                <h2>Diaper</h2>
+
+                {home.diaper ? (
+                  <>
+                    <p>{displayTime(home.diaper.startTime)}</p>
+                    <h3>
+                      {home.diaper.diaperType === "wet"
+                        ? "Wet"
+                        : "Dirty"}
+                    </h3>
+                  </>
+                ) : (
+                  <p>No diapers logged.</p>
+                )}
+              </div>
+
+              <div className="bottle-card-bottom">
+                <p>
+                  Today: {home.wet} wet · {home.dirty} dirty
+                </p>
+
+                <button onClick={() => onLog("diaper")}>
+                  + Log Diaper
+                </button>
+              </div>
+            </section>
+
+            <section className="bottle-card weight-card">
+              <div className="card-main">
+                <img src={growthImage} alt="" className="category-icon" />
+                <h2>Weight</h2>
+
+                {home.weight ? (
+                  <>
+                    <p>{displayTime(home.weight.startTime)}</p>
+                    <h3>{home.weight.weightKg} kg</h3>
+                    <p>
+                      Weight percentile:{" "}
+                      {insights.weight?.weight_percentile ?? "—"}
+                    </p>
+                  </>
+                ) : (
+                  <p>No weight logged.</p>
+                )}
+              </div>
+
+              <div className="bottle-card-bottom">
+                <p>Approximate percentile</p>
+
+                <button onClick={() => onLog("weight")}>
+                  + Log Weight
+                </button>
+              </div>
+            </section>
           </div>
-        </section>
+        )}
       </div>
     </main>
   );

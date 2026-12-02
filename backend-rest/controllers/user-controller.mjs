@@ -3,6 +3,7 @@ import {
   createUser,
   authenticateUser,
 } from "../models/user-model.mjs";
+import { getBaby, saveBaby } from "../models/baby-model.mjs";
 
 const router = express.Router();
 
@@ -29,10 +30,17 @@ function startSession(req, res, user, status) {
 }
 
 router.post("/register", (req, res) => {
-  const { name, email, password } = req.body ?? {};
+  const { name, email, password, baby } = req.body;
+
+  if (!baby?.name?.trim() || !baby.birthday || !baby.sex) {
+    return res.status(400).json({
+      message: "Please complete the baby profile.",
+    });
+  }
 
   try {
     const user = createUser(name, email, password);
+    user.baby = saveBaby(user.id, baby);
     startSession(req, res, user, 201);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -40,7 +48,7 @@ router.post("/register", (req, res) => {
 });
 
 router.post("/login", (req, res) => {
-  const { email, password } = req.body ?? {};
+  const { email, password } = req.body;
   const user = authenticateUser(email, password);
 
   if (!user) {
@@ -49,6 +57,7 @@ router.post("/login", (req, res) => {
     });
   }
 
+  user.baby = getBaby(user.id);
   startSession(req, res, user, 200);
 });
 
@@ -59,7 +68,25 @@ router.get("/me", (req, res) => {
     });
   }
 
-  res.json(req.session.user);
+  const user = req.session.user;
+  user.baby = getBaby(user.id);
+  res.json(user);
+});
+
+router.post("/baby", (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).json({
+      message: "Please log in.",
+    });
+  }
+
+  try {
+    const user = req.session.user;
+    user.baby = saveBaby(user.id, req.body);
+    res.json(user);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
 });
 
 router.post("/logout", (req, res) => {

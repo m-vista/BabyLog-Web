@@ -5,6 +5,7 @@ import {
   getLatestBottle,
   getBottleByID,
   updateBottle,
+  deleteBottle,
 } from "../models/bottle-model.mjs";
 
 const router = express.Router();
@@ -136,6 +137,16 @@ router.patch("/:id", (req, res) => {
   );
 
   res.json(bottle);
+});
+
+router.delete("/:id", (req, res) => {
+  const result = deleteBottle(req.session.user.id, req.params.id);
+
+  if (!result.changes) {
+    return res.status(404).json({ message: "Record not found." });
+  }
+
+  res.json({ message: "Record deleted." });
 });
 
 export default router;

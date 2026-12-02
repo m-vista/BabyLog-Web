@@ -2,22 +2,22 @@ import { useState } from "react";
 import bottleImage from "../assets/bottle.png";
 import { createUser } from "../api/auth-api";
 
-function CreateAccount({ onBack, onLogin }) {
+function CreateAccountPage({ onBack, onLogin }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [baby, setBaby] = useState({
+    name: "",
+    birthday: "",
+    sex: "",
+  });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleCreateAccount(event) {
     event.preventDefault();
     setMessage("");
-
-    if (!name.trim()) {
-      setMessage("Please enter your name.");
-      return;
-    }
 
     if (password !== confirmPassword) {
       setMessage("Passwords do not match.");
@@ -27,7 +27,7 @@ function CreateAccount({ onBack, onLogin }) {
     setBusy(true);
 
     try {
-      const user = await createUser(name, email, password);
+      const user = await createUser(name, email, password, baby);
       onLogin(user);
     } catch (error) {
       setMessage(error.message);
@@ -40,14 +40,8 @@ function CreateAccount({ onBack, onLogin }) {
     <main className="auth-page">
       <section className="auth-intro">
         <p className="auth-brand">BabyLog</p>
-
-        <h1>Track your baby's bottle feeds.</h1>
-
-        <img
-          src={bottleImage}
-          alt=""
-          className="auth-bottle"
-        />
+        <h1>Keep track of your baby's day.</h1>
+        <img src={bottleImage} alt="" className="auth-bottle" />
       </section>
 
       <section className="auth-panel">
@@ -55,10 +49,12 @@ function CreateAccount({ onBack, onLogin }) {
           <h2>Create account</h2>
 
           <form onSubmit={handleCreateAccount}>
+            <h3>Your account</h3>
+
             <div>
-              <label htmlFor="name">Name *</label>
+              <label htmlFor="signup-name">Your name *</label>
               <input
-                id="name"
+                id="signup-name"
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -99,12 +95,59 @@ function CreateAccount({ onBack, onLogin }) {
                 autoComplete="new-password"
                 minLength={6}
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) =>
+                  setConfirmPassword(event.target.value)
+                }
                 required
               />
             </div>
 
-            <p>* Required fields. Password must contain at least 6 characters.</p>
+            <h3>Baby profile</h3>
+
+            <div>
+              <label htmlFor="baby-name">Baby name *</label>
+              <input
+                id="baby-name"
+                value={baby.name}
+                onChange={(event) =>
+                  setBaby({ ...baby, name: event.target.value })
+                }
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="baby-birthday">Birthday *</label>
+              <input
+                id="baby-birthday"
+                type="date"
+                value={baby.birthday}
+                onChange={(event) =>
+                  setBaby({ ...baby, birthday: event.target.value })
+                }
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="baby-sex">Sex *</label>
+              <select
+                id="baby-sex"
+                value={baby.sex}
+                onChange={(event) =>
+                  setBaby({ ...baby, sex: event.target.value })
+                }
+                required
+              >
+                <option value="">Select sex</option>
+                <option value="girl">Girl</option>
+                <option value="boy">Boy</option>
+              </select>
+            </div>
+
+            <p>
+              * Required fields. Password must contain at least 6 characters.
+            </p>
 
             <button type="submit" disabled={busy}>
               {busy ? "Creating account..." : "Create account"}
@@ -119,7 +162,7 @@ function CreateAccount({ onBack, onLogin }) {
           >
             Already have an account? Log in
           </button>
-          
+
           <p role="status">{message}</p>
         </div>
       </section>
@@ -127,4 +170,4 @@ function CreateAccount({ onBack, onLogin }) {
   );
 }
 
-export default CreateAccount;
+export default CreateAccountPage;

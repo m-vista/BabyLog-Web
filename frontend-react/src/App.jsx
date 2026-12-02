@@ -3,10 +3,15 @@ import { getCurrentUser, logoutUser } from "./api/auth-api";
 import Navigation from "./components/Navigation";
 import LoginPage from "./pages/LoginPage";
 import CreateAccountPage from "./pages/CreateAccountPage";
+import BabyProfilePage from "./pages/BabyProfilePage";
 import HomePage from "./pages/HomePage";
-import LogBottlePage from "./pages/LogBottlePage";
 import TimelinePage from "./pages/TimelinePage";
+import TransferPage from "./pages/TransferPage";
+import LogBottlePage from "./pages/LogBottlePage";
 import EditBottlePage from "./pages/EditBottlePage";
+import LogSleepPage from "./pages/LogSleepPage";
+import LogDiaperPage from "./pages/LogDiaperPage";
+import LogWeightPage from "./pages/LogWeightPage";
 import "./App.css";
 
 function App() {
@@ -14,7 +19,9 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [showCreateAccount, setShowCreateAccount] = useState(false);
   const [page, setPage] = useState("home");
-  const [selectedBottle, setSelectedBottle] = useState(null);
+  const [kind, setKind] = useState("bottle");
+  const [selected, setSelected] = useState(null);
+  const [backPage, setBackPage] = useState("home");
   const [timelineDate, setTimelineDate] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,25 +29,18 @@ function App() {
   useEffect(() => {
     let active = true;
 
-    async function checkSession() {
-      try {
-        const currentUser = await getCurrentUser();
-
+    getCurrentUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch(() => {
         if (active) {
-          setUser(currentUser);
+          setMessage("Check that the backend is running.");
         }
-      } catch {
-        if (active) {
-          setMessage("Cannot reach the backend. Check that it is running.");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    checkSession();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
@@ -50,23 +50,23 @@ function App() {
   function handleLogin(currentUser) {
     setUser(currentUser);
     setShowCreateAccount(false);
-    setPage("home");
-    setSelectedBottle(null);
+    setSelected(null);
     setTimelineDate("");
+    setPage("home");
     setMessage("");
   }
 
   async function handleLogout() {
-    setMessage("");
     setBusy(true);
+    setMessage("");
 
     try {
       await logoutUser();
       setUser(null);
+      setSelected(null);
+      setTimelineDate("");
       setShowCreateAccount(false);
       setPage("home");
-      setSelectedBottle(null);
-      setTimelineDate("");
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -74,81 +74,127 @@ function App() {
     }
   }
 
+  function openForm(activity, record = null, returnTo = "home") {
+    setKind(activity);
+    setSelected(record);
+    setBackPage(returnTo);
+    setPage("form");
+  }
+
+  function closeForm() {
+    setSelected(null);
+    setPage(backPage);
+  }
+
   if (loading) {
     return <p>Loading...</p>;
   }
 
-  if (user) {
-    let currentPage;
+  if (!user) {
+    return (
+      <>
+        {message && <p role="alert">{message}</p>}
 
-    if (page === "logBottle") {
-      currentPage = (
-        <LogBottlePage onBack={() => setPage("home")} />
-      );
-    } else if (page === "editBottle" && selectedBottle) {
-      currentPage = (
+        {showCreateAccount ? (
+          <CreateAccountPage
+            onBack={() => setShowCreateAccount(false)}
+            onLogin={handleLogin}
+          />
+        ) : (
+          <LoginPage
+            onCreateAccount={() => setShowCreateAccount(true)}
+            onLogin={handleLogin}
+          />
+        )}
+      </>
+    );
+  }
+
+  let currentPage;
+
+  if (page === "form") {
+    if (kind === "bottle") {
+      currentPage = selected ? (
         <EditBottlePage
-          bottle={selectedBottle}
-          onBack={() => {
-            setSelectedBottle(null);
-            setPage("timeline");
-          }}
+          bottle={selected}
+          onBack={closeForm}
+        />
+      ) : (
+        <LogBottlePage onBack={closeForm} />
+      );
+    } else if (kind === "sleep") {
+      currentPage = (
+        <LogSleepPage
+          record={selected}
+          onBack={closeForm}
         />
       );
-    } else if (page === "timeline") {
+    } else if (kind === "diaper") {
       currentPage = (
-        <TimelinePage
-          initialDate={timelineDate}
-          onEdit={(bottle, date) => {
-            setSelectedBottle(bottle);
-            setTimelineDate(date);
-            setPage("editBottle");
-          }}
+        <LogDiaperPage
+          record={selected}
+          onBack={closeForm}
         />
       );
     } else {
       currentPage = (
-        <HomePage
-          user={user}
-          onLogBottle={() => setPage("logBottle")}
+        <LogWeightPage
+          record={selected}
+          onBack={closeForm}
         />
       );
     }
-
-    return (
-      <div className="app-layout">
-        <Navigation
-          page={page}
-          onHome={() => setPage("home")}
-          onTimeline={() => setPage("timeline")}
-          onLogout={handleLogout}
-          busy={busy}
-        />
-
-        <div className="app-content">
-          {message && <p role="alert">{message}</p>}
-          {currentPage}
-        </div>
-      </div>
+  } else if (page === "timeline") {
+    currentPage = (
+      <TimelinePage
+        initialDate={timelineDate}
+        onEdit={(record, date) => {
+          setTimelineDate(date);
+          openForm(record.kind, record, "timeline");
+        }}
+      />
+    );
+  } else if (page === "transfer") {
+    currentPage = <TransferPage />;
+  } else if (page === "profile") {
+    currentPage = (
+      <BabyProfilePage
+        baby={user.baby}
+        onSave={setUser}
+      />
+    );
+  } else {
+    currentPage = user.baby ? (
+      <HomePage
+        baby={user.baby}
+        onLog={(activity) => openForm(activity)}
+      />
+    ) : (
+      <main className="home-page">
+        <header className="page-header">
+          <h1>BabyLog</h1>
+        </header>
+      </main>
     );
   }
 
   return (
-    <>
-      {message && <p role="alert">{message}</p>}
+    <div className="app-layout">
+      <Navigation
+        page={page === "form" ? backPage : page}
+        onNavigate={(value) => {
+          setSelected(null);
+          setPage(value);
+        }}
+        onLogout={handleLogout}
+        busy={busy}
+      />
 
-      {showCreateAccount ? (
-        <CreateAccountPage
-          onBack={() => setShowCreateAccount(false)}
-          onLogin={handleLogin}
-        />
-      ) : (
-        <LoginPage
-          onCreateAccount={() => setShowCreateAccount(true)}
-          onLogin={handleLogin}
-        />
-      )}
-    </>
+      <div className="app-content">
+        {message && <p role="alert">{message}</p>}
+        {currentPage}
+      </div>
+    </div>
   );
 }
 

@@ -16,8 +16,13 @@ async function sendRequest(path, data) {
   return result;
 }
 
-function createUser(name, email, password) {
-  return sendRequest("register", { name, email, password });
+function createUser(name, email, password, baby) {
+  return sendRequest("register", {
+    name,
+    email,
+    password,
+    baby,
+  });
 }
 
 function loginUser(email, password) {
@@ -26,6 +31,10 @@ function loginUser(email, password) {
 
 function logoutUser() {
   return sendRequest("logout", {});
+}
+
+function saveBabyProfile(baby) {
+  return sendRequest("baby", baby);
 }
 
 async function getCurrentUser() {
@@ -43,8 +52,9 @@ async function getCurrentUser() {
 }
 
 export {
-    createUser, 
-    loginUser, 
-    logoutUser, 
-    getCurrentUser,
+  createUser,
+  loginUser,
+  logoutUser,
+  saveBabyProfile,
+  getCurrentUser,
 };

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import bottleImage from "../assets/bottle.png";
 import { loginUser } from "../api/auth-api";
 
 function LoginPage({ onCreateAccount, onLogin }) {
@@ -27,21 +26,14 @@ function LoginPage({ onCreateAccount, onLogin }) {
     <main className="auth-page">
       <section className="auth-intro">
         <p className="auth-brand">BabyLog</p>
-
-        <h1>Track your baby's bottle feeds.</h1>
-
-        <img
-          src={bottleImage}
-          alt=""
-          className="auth-bottle"
-        />
+        <h1>Track your baby's daily activities.</h1>
       </section>
 
       <section className="auth-panel">
         <div className="auth-content">
           <h2>Log in</h2>
 
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} novalidate>
             <div>
               <label htmlFor="email">Email *</label>
               <input

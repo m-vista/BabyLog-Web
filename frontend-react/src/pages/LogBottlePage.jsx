@@ -37,15 +37,6 @@ function LogBottlePage({ onBack }) {
       return;
     }
 
-    if (
-      !Number.isFinite(total) ||
-      (type !== "formula" && breastMilk <= 0) ||
-      (type !== "breastMilk" && formula <= 0)
-    ) {
-      setMessage("Enter an amount greater than zero in each milk box.");
-      return;
-    }
-
     setBusy(true);
 
     try {
@@ -67,7 +58,7 @@ function LogBottlePage({ onBack }) {
     <main className="bottle-form-page">
       <h1>Log bottle</h1>
 
-      <form className="bottle-form" onSubmit={handleSave}>
+      <form className="bottle-form" onSubmit={handleSave} noValidate>
         <div className="date-time-row">
           <div>
             <label htmlFor="bottle-date">Date *</label>
@@ -198,7 +189,11 @@ function LogBottlePage({ onBack }) {
         </div>
 
         <p className="form-hint">* Required fields</p>
-        <p className="form-error" role="status">{message}</p>
+        {message && (
+          <p className="form-error" role="alert">
+            {message}
+          </p>
+        )}
 
         <div className="form-actions">
           <button type="button" onClick={onBack} disabled={busy}>Cancel</button>

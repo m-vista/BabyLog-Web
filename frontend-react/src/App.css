@@ -697,3 +697,152 @@
     padding: 32px 24px;
   }
 }
+
+.auth-panel {
+  overflow-y: auto;
+}
+
+.auth-content form h3 {
+  margin: 24px 0 12px;
+}
+
+.page-header p {
+  margin-top: 8px;
+}
+
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+}
+
+.activity-grid .bottle-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.activity-grid .card-main {
+  flex: 1;
+}
+
+@media (max-width: 800px) {
+  .activity-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+:root {
+  --feed-color: #d28a58;
+  --diaper-color: #6f9b8b;
+  --sleep-color: #6877a6;
+  --growth-color: #9a7562;
+}
+
+.bottle-card,
+.bottle-entry.bottle {
+  --category-color: var(--feed-color);
+}
+
+.sleep-card,
+.bottle-entry.sleep {
+  --category-color: var(--sleep-color);
+}
+
+.diaper-card,
+.bottle-entry.diaper {
+  --category-color: var(--diaper-color);
+}
+
+.weight-card,
+.bottle-entry.weight {
+  --category-color: var(--growth-color);
+}
+
+.activity-grid .bottle-card {
+  background: var(--category-color);
+}
+
+.category-icon {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 65px;
+  height: 65px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.activity-grid .card-main {
+  position: relative;
+  padding-right: 75px;
+}
+
+.bottle-entry {
+  border-left: 5px solid var(--category-color);
+}
+
+.bottle-entry .entry-details > p:first-child {
+  color: var(--category-color);
+}
+
+.bottle-entry button {
+  border-color: var(--category-color);
+  background: white;
+  color: var(--category-color);
+}
+
+.bottle-entry button:hover:not(:disabled) {
+  background: var(--category-color);
+  color: white;
+}
+
+.auth-app-icon {
+  position: absolute;
+  right: 40px;
+  bottom: 10%;
+  width: 220px;
+  height: 220px;
+  object-fit: contain;
+  border-radius: 32px;
+}
+
+@media (max-width: 600px) {
+  .auth-app-icon {
+    right: 20px;
+    bottom: 20px;
+    width: 100px;
+    height: 100px;
+    border-radius: 16px;
+  }
+}
+
+.bottle-form .form-error {
+  color: #a12622;
+  font-weight: bold;
+  white-space: pre-line;
+}
+
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bottle-entry .delete-button {
+  border-color: #a12622;
+  background: white;
+  color: #a12622;
+}
+
+.bottle-entry .delete-button:hover:not(:disabled) {
+  background: #a12622;
+  color: white;
+}

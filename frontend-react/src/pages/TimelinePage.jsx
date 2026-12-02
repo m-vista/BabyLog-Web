@@ -1,90 +1,105 @@
 import { useEffect, useState } from "react";
-import { getBottlesByDate } from "../api/bottle-api";
+import { request, dateKey, dateRange } from "../api/activity-api";
 
-function formatDate(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+function describeRecord(record) {
+  if (record.kind === "bottle") {
+    const total =
+      record.breastMilkAmountMl +
+      record.formulaAmountMl +
+      record.unspecifiedAmountMl;
 
-  return `${year}-${month}-${day}`;
+    return `Bottle · ${(total / 29.5735295625).toFixed(2)} oz`;
+  }
+
+  if (record.kind === "sleep") {
+    const minutes = Math.round(
+      (Date.parse(record.endTime) - Date.parse(record.startTime)) / 60000
+    );
+
+    return `Sleep · ${minutes} minutes`;
+  }
+
+  if (record.kind === "diaper") {
+    return `Diaper · ${record.diaperType}`;
+  }
+
+  return `Weight · ${record.weightKg} kg`;
 }
 
-function getMilkType(bottle) {
-  const breastMilk = bottle.breastMilkAmountMl;
-  const formula = bottle.formulaAmountMl;
-
-  if (breastMilk > 0 && formula > 0) {
-    return "Combo";
-  }
-
-  if (breastMilk > 0) {
-    return "Breast milk";
-  }
-
-  if (formula > 0) {
-    return "Formula";
-  }
-
-  return "Unspecified";
-}
-
-function TimelinePage({ onEdit, initialDate }) {
-  const [date, setDate] = useState(() => initialDate || formatDate(new Date()));
-  const [bottles, setBottles] = useState([]);
+function TimelinePage({ initialDate, onEdit }) {
+  const [date, setDate] = useState(initialDate || dateKey());
+  const [activity, setActivity] = useState("all");
+  const [deleting, setDeleting] = useState(false);
+  const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     let active = true;
+    const query = new URLSearchParams({
+      ...dateRange(date),
+      activity,
+    });
 
-    async function loadBottles() {
-      try {
-        const records = await getBottlesByDate(date);
+    request(`/dashboard/timeline?${query}`)
+      .then((data) => {
+        if (active) setRecords(data);
+      })
+      .catch((error) => {
+        if (active) setMessage(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-        if (active) {
-          setBottles(records);
-        }
-      } catch {
-        if (active) {
-          setMessage("Could not load bottle feeds. Please reopen Timeline.");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadBottles();
-
-    return () => {
-      active = false;
-    };
-  }, [date]);
+    return () => { active = false; };
+  }, [date, activity]);
 
   function selectDate(value) {
-    if (!value || value === date) {
-      return;
-    }
+    if (!value || value === date) return;
 
     setLoading(true);
     setMessage("");
-    setBottles([]);
     setDate(value);
   }
 
   function changeDay(amount) {
-    const nextDate = new Date(`${date}T12:00:00`);
-    nextDate.setDate(nextDate.getDate() + amount);
-    selectDate(formatDate(nextDate));
+    const next = new Date(`${date}T12:00:00`);
+    next.setDate(next.getDate() + amount);
+    selectDate(dateKey(next));
   }
 
-  const totalOz = bottles.reduce((total, bottle) => {
-    return total +
-      bottle.breastMilkAmountMl +
-      bottle.formulaAmountMl +
-      bottle.unspecifiedAmountMl;
-  }, 0) / 29.5735295625;
+ async function handleDelete(record) {
+  if (!window.confirm("Delete this entry?")) return;
+
+  const paths = {
+    bottle: "bottles",
+    sleep: "sleep",
+    diaper: "diapers",
+    weight: "weights",
+  };
+
+  setDeleting(true);
+  setMessage("");
+
+  try {
+    await request(
+      `/${paths[record.kind]}/${record.id}`,
+      "DELETE"
+    );
+
+    setRecords((current) =>
+      current.filter(
+        (item) =>
+          !(item.kind === record.kind && item.id === record.id)
+      )
+    );
+  } catch (error) {
+    setMessage(error.message);
+  } finally {
+    setDeleting(false);
+  }
+} 
 
   return (
     <main className="timeline-page">
@@ -92,93 +107,77 @@ function TimelinePage({ onEdit, initialDate }) {
         <h1>Timeline</h1>
 
         <div className="timeline-controls">
-          <button
-            type="button"
-            aria-label="Previous day"
-            onClick={() => changeDay(-1)}
-          >
-            ‹
-          </button>
-
+          <button onClick={() => changeDay(-1)} aria-label="Previous day">‹</button>
           <input
-            aria-label="Timeline date"
             type="date"
+            aria-label="Timeline date"
             value={date}
             onChange={(event) => selectDate(event.target.value)}
           />
-
-          <button
-            type="button"
-            aria-label="Next day"
-            onClick={() => changeDay(1)}
-          >
-            ›
-          </button>
+          <button onClick={() => changeDay(1)} aria-label="Next day">›</button>
         </div>
       </header>
 
       <div className="timeline-body">
-        <div className="timeline-summary">
-          <h2>
-            {new Date(`${date}T12:00:00`).toLocaleDateString([], {
-              weekday: "long",
-              month: "short",
-              day: "numeric",
-            })}
-          </h2>
+        <label htmlFor="activity-filter">Activity</label>
+        <select
+          id="activity-filter"
+          className="category-filter"
+          value={activity}
+          onChange={(event) => {
+            setLoading(true);
+            setMessage("");
+            setActivity(event.target.value);
+          }}
+        >
+          <option value="all">All activities</option>
+          <option value="bottle">Bottle</option>
+          <option value="sleep">Sleep</option>
+          <option value="diaper">Diaper</option>
+          <option value="weight">Weight</option>
+        </select>
 
-          {!loading && !message && (
-            <p>
-              {bottles.length} bottles · {totalOz.toFixed(2)} oz
-            </p>
-          )}
-        </div>
-
-        {loading && <p role="status">Loading...</p>}
-
+        {loading && <p>Loading...</p>}
         {message && <p role="alert">{message}</p>}
 
-        {!loading && !message && bottles.length === 0 && (
-          <p>No bottle feeds for this date.</p>
+        {!loading && !message && records.length === 0 && (
+          <p>No activities for this date.</p>
         )}
 
         {!loading && !message && (
           <ul className="bottle-list">
-            {bottles.map((bottle) => {
-              const amountOz = (
-                bottle.breastMilkAmountMl +
-                bottle.formulaAmountMl +
-                bottle.unspecifiedAmountMl
-              ) / 29.5735295625;
+            {records.map((record) => (
+              <li key={`${record.kind}-${record.id}`} className={`bottle-entry ${record.kind}`}>
+                <span className="entry-time">
+                  {new Date(record.startTime).toLocaleTimeString([], {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>
 
-              return (
-                <li key={bottle.id} className="bottle-entry">
-                  <span className="entry-time">
-                    {new Date(bottle.startTime).toLocaleTimeString([], {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-                  </span>
+                <div className="entry-details">
+                  <p>{describeRecord(record)}</p>
+                  {record.notes && <p className="entry-note">{record.notes}</p>}
+                </div>
 
-                  <div className="entry-details">
-                    <p>
-                      {getMilkType(bottle)} {amountOz.toFixed(2)} oz
-                    </p>
-
-                    {bottle.notes && (
-                      <p className="entry-note">{bottle.notes}</p>
-                    )}
-                  </div>
-
+                <div className="entry-actions">
                   <button
-                    type="button"
-                    onClick={() => onEdit(bottle, date)}
+                    onClick={() => onEdit(record, date)}
+                    disabled={deleting}
                   >
                     More / Edit
                   </button>
-                </li>
-              );
-            })}
+
+                  <button
+                    className="delete-button"
+                    onClick={() => handleDelete(record)}
+                    disabled={deleting}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </div>

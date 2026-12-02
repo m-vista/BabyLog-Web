@@ -100,10 +100,17 @@ function updateBottle(userID, id, data) {
   return bottle;
 }
 
+function deleteBottle(userID, id) {
+  return db.prepare(`
+    DELETE FROM bottle_feeds WHERE userID = ? AND id = ?
+  `).run(userID, id);
+}
+
 export {
   createBottle,
   getBottlesByRange,
   getLatestBottle,
   getBottleByID,
   updateBottle,
+  deleteBottle,
 };
